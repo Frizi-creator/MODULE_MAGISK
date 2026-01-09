@@ -1,0 +1,4 @@
+./magisk/ad-block
+./magisk/ad-block/system
+./magisk/ad-block/system/bin
+./magisk/ad-block/system/xbin

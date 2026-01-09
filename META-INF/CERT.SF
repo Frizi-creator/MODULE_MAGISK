@@ -1,0 +1,28 @@
+Signature-Version: 1.0
+SHA1-Digest-Manifest: jWuYhg9Jjqy878bFJ4lYttg0V6Q=
+Created-By: 1.0 (Android SignApk)
+
+Name: META-INF/com/google/android/updater-script
+SHA1-Digest: Br6xNsbYLFIighT+FGsY/cB14YM=
+
+Name: busybox-x86_64
+SHA1-Digest: DB8pdmQmj27B5H3jknhK5MFgGzw=
+
+Name: busybox-mips64
+SHA1-Digest: /uaL5sAa+QmVQjxBK34/nbiGD1c=
+
+Name: META-INF/com/google/android/update-binary
+SHA1-Digest: uNu6/uvWdS8FJUHeW9FDMC6oy/E=
+
+Name: busybox-arm
+SHA1-Digest: nKKX2znlMU1DicXrxXWJed0jyQI=
+
+Name: busybox-mips
+SHA1-Digest: i7crTQGtEnb6YQqOjEVCPPLJla8=
+
+Name: busybox-x86
+SHA1-Digest: dMRkNoZRby1h5wJjkffdTLItlgM=
+
+Name: busybox-arm64
+SHA1-Digest: jh3DEYTN5tbQp2RluRp4HKMUCnc=
+
