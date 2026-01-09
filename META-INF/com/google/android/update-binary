@@ -1,0 +1,408 @@
+#!/sbin/sh
+##########################################################################################
+#
+# Magisk
+# by topjohnwu
+# 
+# This is a template zip for developers to add new mods into Magisk
+#
+##########################################################################################
+
+
+##########################################################################################
+# 
+# Instructions:
+# 
+# 1. Place your mod files into system folder
+# 2. List all directories you want to directly mount into the system without
+#    merging into "replace.txt". Directories listed in replace.txt will be 
+#    labeled by adding a dummy file ".replace" inside.
+# 3. If you need special file mounting (like build.prop), adjust the "Cache Mounts" section
+# 4. For advanced features, add commands into the three files under common:
+#    post-fs.sh, post-fs-data.sh, service.sh
+#    These three scripts are mod-specific scripts, remember to copy them to the mod folder!
+# 5. Add commands to set proper permissions in "Permissions" section of this file
+# 6. Change the "module.prop" with the info of your mod. Also change "cache_module.prop"
+#    If you need cache
+# 
+##########################################################################################
+
+
+##########################################################################################
+# 
+# Limitations:
+# 1. Can not place any new items under /system!! e.g. /system/newfile
+#    Magisk will delete these files if discovered!
+# 
+##########################################################################################
+
+
+
+##########################################################################################
+# Defines
+##########################################################################################
+
+# NOTE: This part has to be adjusted to fit your own needs
+
+# This will be the folder name under /magisk
+MODNAME=NexusLauncher
+
+# This is only for special /cache support, name it differently to avoid confusion
+# This will be the folder name under /cache/magisk
+# Most mods do not need this
+CACHEMOD=your_cache_helper_mod_name
+
+# NOTE: Set to true if you need special /cache support
+# Most mods do not need this
+CACHESUPPORT=false
+
+##########################################################################################
+
+# Installer paths
+INSTALLER=/tmp/$MODNAME
+REPLACE=$INSTALLER/replace.txt
+
+MODPATH=/magisk/$MODNAME
+CACHEMODPATH=/cache/magisk/$CACHEMOD
+
+##########################################################################################
+# Flashable update-binary preparation
+##########################################################################################
+
+OUTFD=$2
+ZIP=$3
+
+readlink /proc/$$/fd/$OUTFD 2>/dev/null | grep /tmp >/dev/null
+if [ "$?" -eq "0" ]; then
+  OUTFD=0
+
+  for FD in `ls /proc/$$/fd`; do
+    readlink /proc/$$/fd/$FD 2>/dev/null | grep pipe >/dev/null
+    if [ "$?" -eq "0" ]; then
+      ps | grep " 3 $FD " | grep -v grep >/dev/null
+      if [ "$?" -eq "0" ]; then
+        OUTFD=$FD
+        break
+      fi
+    fi
+  done
+fi
+
+mkdir -p $INSTALLER
+cd $INSTALLER
+unzip -o "$ZIP" common/* replace.txt
+
+##########################################################################################
+# Functions
+##########################################################################################
+
+ui_print() {
+  echo -n -e "ui_print $1\n" >> /proc/self/fd/$OUTFD
+  echo -n -e "ui_print\n" >> /proc/self/fd/$OUTFD
+}
+
+grep_prop() {
+  REGEX="s/^$1=//p"
+  shift
+  FILES=$@
+  if [ -z "$FILES" ]; then
+    FILES='/system/build.prop'
+  fi
+  cat $FILES 2>/dev/null | sed -n $REGEX | head -n 1
+}
+
+is_mounted() {
+  if [ ! -z "$2" ]; then
+    cat /proc/mounts | grep $1 | grep $2, >/dev/null
+  else
+    cat /proc/mounts | grep $1 >/dev/null
+  fi
+  return $?
+}
+
+set_perm() {
+  chown $2:$3 $1 || exit 1
+  chmod $4 $1 || exit 1
+  if [ "$5" ]; then
+    chcon $5 $1 2>/dev/null
+  else
+    chcon 'u:object_r:system_file:s0' $1 2>/dev/null
+  fi
+}
+
+set_perm_recursive() {
+  find $1 -type d 2>/dev/null | while read dir; do
+    set_perm $dir $2 $3 $4 $6
+  done
+  find $1 -type f 2>/dev/null | while read file; do
+    set_perm $file $2 $3 $5 $6
+  done
+}
+
+mktouch() {
+  mkdir -p ${1%/*}
+  if [ -z "$2" ]; then
+    touch $1
+  else
+    echo $2 > $1
+  fi
+}
+
+payload_size_check() {
+  reqSizeM=0;
+  for entry in $(unzip -l "$@" 2>/dev/null | tail -n +4 | awk '{ print $1 }'); do
+    test $entry != "--------" && reqSizeM=$((reqSizeM + entry)) || break;
+  done;
+  test $reqSizeM -lt 1048576 && reqSizeM=1 || reqSizeM=$((reqSizeM / 1048576));
+}
+
+target_size_check() {
+  e2fsck -p -f $1
+  curBlocks=`e2fsck -n $1 2>/dev/null | cut -d, -f3 | cut -d\  -f2`;
+  curUsedM=$((`echo "$curBlocks" | cut -d/ -f1` * 4 / 1024));
+  curSizeM=$((`echo "$curBlocks" | cut -d/ -f2` * 4 / 1024));
+  curFreeM=$((curSizeM - curUsedM));
+}
+
+##########################################################################################
+# Preparation
+##########################################################################################
+
+# Print your mod name
+ui_print "*******************************"
+ui_print " Google Nexus Launcher "
+ui_print "*******************************"
+
+# Please leave this message in your flashable zip for credits :)
+ui_print "******************************"
+ui_print "Powered by Magisk (@topjohnwu)"
+ui_print "******************************"
+
+if [ ! -d "$INSTALLER/common" ]; then
+  ui_print "! Failed: Unable to extract zip file!"
+  exit 1
+fi
+
+ui_print "- Mounting /system(ro), /vendor(ro), /data, /cache"
+mount -o ro /system 2>/dev/null
+mount -o ro /vendor 2>/dev/null
+mount /data 2>/dev/null
+mount /cache 2>/dev/null
+
+if [ ! -f '/system/build.prop' ]; then
+  ui_print "! Failed: /system could not be mounted!"
+  exit 1
+fi
+
+API=$(grep_prop ro.build.version.sdk)
+ABI=$(grep_prop ro.product.cpu.abi | cut -c-3)
+ABI2=$(grep_prop ro.product.cpu.abi2 | cut -c-3)
+ABILONG=$(grep_prop ro.product.cpu.abi)
+
+ARCH=arm
+IS64BIT=
+if [ "$ABI" = "x86" ]; then ARCH=x86; fi;
+if [ "$ABI2" = "x86" ]; then ARCH=x86; fi;
+if [ "$ABILONG" = "arm64-v8a" ]; then ARCH=arm64; IS64BIT=1; fi;
+if [ "$ABILONG" = "x86_64" ]; then ARCH=x64; IS64BIT=1; fi;
+
+# You can get the Android API version from $API, the CPU architecture from $ARCH
+# Useful if you are creating Android version / platform dependent mods
+
+umount /magisk 2>/dev/null
+mkdir /magisk 2>/dev/null
+IMG=
+
+if (is_mounted /data); then
+  IMG=/data/magisk.img
+  if [ ! -f "$IMG" ]; then
+    ui_print "! Magisk is not installed!"
+    ui_print "! Magisk is required for this mod!"
+    exit 1
+  fi
+else
+  IMG=/cache/magisk.img
+  if [ ! -f "$IMG" ]; then
+    ui_print " "
+    ui_print "***********************************"
+    ui_print "*      !! Data unavalible !!      *"
+    ui_print "* Magisk detection is impossible  *"
+    ui_print "* Installation will still proceed *"
+    ui_print "*  But please make sure you have  *"
+    ui_print "*        Magisk installed!!       *"
+    ui_print "***********************************"
+    ui_print " "
+  fi
+fi
+
+payload_size_check "$ZIP" "*"
+
+if [ -f "$IMG" ]; then
+  ui_print "- $IMG detected!"
+  target_size_check $IMG
+  if [ "$reqSizeM" -gt "$curFreeM" ]; then
+    SIZE=$((((reqSizeM + curUsedM) / 32 + 2) * 32))
+    ui_print "- Resizing $IMG to ${SIZE}M..."
+    resize2fs $IMG ${SIZE}M
+  fi
+else
+  SIZE=$(((reqSizeM / 32 + 2) * 32));
+  ui_print "- Creating $IMG with size ${SIZE}M"
+  make_ext4fs -l ${SIZE}M -a /magisk -S $INSTALLER/common/file_contexts_image $IMG
+fi
+
+ui_print "- Mounting $IMG to /magisk"
+LOOPDEVICE=
+for LOOP in 0 1 2 3 4 5 6 7; do
+  if (! is_mounted /magisk); then
+    LOOPDEVICE=/dev/block/loop$LOOP
+    if [ ! -f "$LOOPDEVICE" ]; then
+      mknod $LOOPDEVICE b 7 $LOOP
+    fi
+    losetup $LOOPDEVICE $IMG
+    if [ "$?" -eq "0" ]; then
+      mount -t ext4 -o loop $LOOPDEVICE /magisk
+      if (! is_mounted /magisk); then
+        /system/bin/toolbox mount -t ext4 -o loop $LOOPDEVICE /magisk
+      fi
+      if (! is_mounted /magisk); then
+        /system/bin/toybox mount -t ext4 -o loop $LOOPDEVICE /magisk
+      fi
+    fi
+    if (is_mounted /magisk); then
+      break;
+    fi
+  fi
+done
+
+# Create your mod paths
+mkdir -p $MODPATH/system/priv-app/NexusLauncherPrebuilt
+mkdir -p $MODPATH/system/app/WallNexusLauncherPrebuilt
+if ($CACHESUPPORT); then
+  mkdir -p $CACHEMODPATH/system
+fi
+
+
+##########################################################################################
+# Installer
+##########################################################################################
+
+# Copy files
+ui_print "- Copying files"
+unzip -o $ZIP system/* -d $MODPATH
+
+# Parsing replace.txt
+while IFS= read -r TARGET || [ -n "$TARGET" ]; do
+  case $TARGET in
+    /system* ) 
+      mktouch $MODPATH$TARGET/.replace
+      ;;
+  esac
+done < $REPLACE
+
+# Enable if you want auto mount
+# In most cases, you would like it to be enabled
+touch $MODPATH/auto_mount
+if ($CACHESUPPORT); then
+  touch $CACHEMODPATH/auto_mount
+fi
+
+# Module info
+cp $INSTALLER/common/module.prop $MODPATH/module.prop
+if ($CACHESUPPORT); then
+  cp $INSTALLER/common/cache_module.prop $MODPATH/module.prop
+fi
+
+#####################
+# Cache Mounts
+#####################
+
+# NOTE: This part has to be adjusted to fit your own needs
+
+# Handle special files that need to be loaded in post-fs (before data mounts) e.g build.prop
+
+# !! Only use when necessary !!
+
+# Magisk do not support complex bind mounting (add new files etc.) for this special case.
+# It only supports bind mounting existing files
+
+# e.g. If you want to replace the whole build.prop
+# cp -af $MODPATH/system/build.prop $CACHEMODPATH/system/build.prop
+
+#####################
+# Script files
+#####################
+
+# NOTE: This part has to be adjusted to fit your own needs
+
+# If you need advanced features, you can construct your own scripts
+# Magisk will execute them in each specific time
+
+# Remove the scripts you don't need
+
+# post-fs mode scripts (e.g. to set ro props)
+if ($CACHESUPPORT); then
+  cp $INSTALLER/common/post-fs.sh $CACHEMODPATH/post-fs.sh
+fi
+
+# post-fs-data mode scripts (e.g. for special bind mounts and set non-ro props)
+cp $INSTALLER/common/post-fs-data.sh $MODPATH/post-fs-data.sh
+
+# service mode scripts (e.g. things that have to happen after system files are loaded,
+# or it is not time critical but the task is time consuming)
+cp $INSTALLER/common/service.sh $MODPATH/service.sh
+
+
+
+##########################################################################################
+
+
+##########################################################################################
+# Permissons
+##########################################################################################
+
+ui_print "- Setting permissions"
+
+# Default permissions, don't remove them :)
+set_perm_recursive  $MODPATH  0  0  0755  0644
+
+# NOTE: This part has to be adjusted to fit your own needs
+
+# Only some special files require specific permission settings
+# The default permissions should be good enough for most cases
+
+# Some templates if you have no idea what to do:
+
+# set_perm_recursive  <dirname>                  <owner> <group> <dirpermission> <filepermission> <contexts> (default: u:object_r:system_file:s0)
+# set_perm_recursive  $MODPATH/system/lib       0       0       0755            0644
+
+# set_perm  <filename>                           <owner> <group> <permission> <contexts> (default: u:object_r:system_file:s0)
+# set_perm  $MODPATH/system/bin/app_process32   0       2000    0755         u:object_r:zygote_exec:s0
+# set_perm  $MODPATH/system/bin/dex2oat         0       2000    0755         u:object_r:dex2oat_exec:s0
+# set_perm  $MODPATH/system/lib/libart.so       0       0       0644
+
+if ($CACHESUPPORT); then
+  # Default permissions, don't remove them :)
+  set_perm_recursive  $CACHEMODPATH  0  0  0755  0644
+  # Add special
+fi
+
+##########################################################################################
+
+ui_print "- Unmounting partitions"
+
+umount /magisk
+umount /system
+umount /vendor 2>/dev/null
+losetup -d $LOOPDEVICE
+
+# Shrink the image if possible
+target_size_check $IMG
+NEWDATASIZE=$(((curUsedM / 32 + 2) * 32));
+if [ "$curSizeM" -gt "$NEWDATASIZE" ]; then
+  ui_print "- Shrinking $IMG to ${NEWDATASIZE}M...";
+  resize2fs $IMG ${NEWDATASIZE}M;
+fi
+
+ui_print "- Done"
+exit 0
