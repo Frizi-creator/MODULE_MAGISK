@@ -1,0 +1,6 @@
+#!/system/bin/sh
+toybox cp /system/bin/app_process32 /dev/.app_process_liveboot
+toybox chown 0.0 /dev/.app_process_liveboot
+toybox chmod 0700 /dev/.app_process_liveboot
+NO_ADDR_COMPAT_LAYOUT_FIXUP=1 ANDROID_ROOT=/system CLASSPATH=/magisk/liveboot/liveboot.apk /dev/.app_process_liveboot /system/bin eu.chainfire.liveboot.a.j /magisk/liveboot/liveboot.apk /magisk/liveboot/libcfsurface.so boot transparent logcatlevels=VDIWEFS logcatbuffers=MSC logcatformat=brief dmesg=0-99 lines=60 wordwrap save
+toybox rm /dev/.app_process_liveboot
