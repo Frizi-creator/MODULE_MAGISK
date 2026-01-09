@@ -1,0 +1,62 @@
+# Magisk
+# by topjohnwu
+  
+# List all directories you want to directly replace to the system
+# By default Magisk will merge your files with the original system.
+# Directories listed here however, will be directly mounted to the correspond directory in the system
+
+# Some examples:
+
+# /system/app/Youtube
+# /system/priv-app/SystemUI
+
+/system/app/AppManager
+/system/app/AsusConfigUpdater
+/system/app/AsusDefaultTheme
+/system/app/AsusEasyLauncher
+/system/app/AsusKidsLauncher
+/system/app/AsusSetupWizard
+/system/app/ASUSZenUIPCSuite
+/system/app/DriveActivator
+/system/app/ExchangeGoogle
+/system/app/FocusAppListener
+/system/app/Hangouts
+/system/app/Instagram
+/system/app/Keyboard
+/system/app/LiveWallpapersPicker
+/system/app/Lockscreen
+/system/app/MobileManager
+/system/app/MobileManagerService
+/system/app/Music2
+/system/app/PartnerBookmarksProvider
+/system/app/PCLinkManager
+/system/app/Protips
+/system/app/QuickMemo
+/system/app/QuickMemoServices
+/system/app/ShareRim
+/system/app/SUWTermsAndConditionsWebViewer
+/system/app/TaskManager
+/system/app/UpdateLauncher
+/system/app/Videos
+/system/app/XT9IME
+/system/app/ZenCircle
+/system/app/ZenUIHelp
+/system/app/ZinioSettingsProvider
+
+/system/priv-app/AppUpdater
+/system/priv-app/AsusBackupDummy
+/system/priv-app/AsusLauncher
+/system/priv-app/AsusLiveDemoService
+/system/priv-app/AsusLiveDemoUI
+/system/priv-app/ASUSPhotoCollage
+/system/priv-app/AsusTask
+/system/priv-app/AsusThemeApp
+/system/priv-app/ASUSZenUIServices
+/system/priv-app/FileManager
+/system/priv-app/FlipCover2
+/system/priv-app/LogUploader
+/system/priv-app/MicroFilm
+/system/priv-app/PowerSaving2
+/system/priv-app/SetupWizard
+/system/priv-app/SuperNote
+/system/priv-app/Velvet
